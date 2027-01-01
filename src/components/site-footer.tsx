@@ -77,6 +77,25 @@ export function SiteFooter() {
             </Link>
           </nav>
         </div>
+        <p className="container-page -mt-2 pb-6 text-[12px] leading-relaxed text-fg-subtle">
+          3D car:{" "}
+          <a
+            href="https://sketchfab.com/3d-models/bmw-m4-convertible-f83-2eb72d4ae3fb4e49987613ea7523fb0c"
+            rel="nofollow noopener"
+            className="underline-offset-2 transition-colors hover:text-fg hover:underline"
+          >
+            “BMW M4 Convertible (F83)”
+          </a>{" "}
+          by Mona x Supercars,{" "}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            rel="license nofollow noopener"
+            className="underline-offset-2 transition-colors hover:text-fg hover:underline"
+          >
+            CC BY 4.0
+          </a>
+          , modified. BMW and M4 are trademarks of BMW AG. We aren’t affiliated with BMW.
+        </p>
       </div>
     </footer>
   );

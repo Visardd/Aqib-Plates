@@ -4,15 +4,17 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshReflectorMaterial, PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Car, WHEEL_R } from "./car";
+import { ModelCar, WHEEL_R } from "./model-car";
 import { drawPlate, loadPlateFont, PLATE_H, PLATE_W } from "./plate-canvas";
+
+export type Paint = { color: string; metalness: number; roughness: number };
 
 export type CarSceneProps = {
   /** The registration on the car right now. */
   registration: string;
-  paint: string;
+  paint: Paint;
   /** "drive" rolls the car in and swings round to the plate; "reveal" just swings round. */
   intro?: "drive" | "reveal";
   reducedMotion?: boolean;
@@ -31,6 +33,24 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+type BrakeLight = { material: THREE.MeshStandardMaterial; base: number };
+
+/** Roll the wheels by the distance travelled. Rolling forwards is a negative turn about the axle (z). */
+function rollWheels(wheels: THREE.Group[], travelled: number) {
+  for (const wheel of wheels) wheel.rotation.z -= travelled / WHEEL_R;
+}
+
+/** 0 is the normal tail light glow, 1 is full brakes. */
+function glowBrakeLights(lights: BrakeLight[], amount: number) {
+  for (const { material, base } of lights) material.emissiveIntensity = base * (1 + amount * 2.6);
+}
+
+function fadePaint(material: THREE.MeshPhysicalMaterial, color: THREE.Color, paint: Paint, t: number) {
+  material.color.lerp(color, t);
+  material.metalness += (paint.metalness - material.metalness) * t;
+  material.roughness += (paint.roughness - material.roughness) * t;
+}
+
 // Timeline, in seconds.
 const DRIVE = 2.4;
 const SWING_START = 2.1;
@@ -38,7 +58,7 @@ const SWING = 2.6;
 const PLATE_AT = 3.9;
 
 /** Plate textures that redraw themselves when the registration changes, with a rolling transition. */
-function usePlateTextures(registration: string, startAt: React.RefObject<number>) {
+function usePlateTextures(registration: string, startAt: React.RefObject<number>, time: React.RefObject<number>) {
   const [rear, front] = useMemo(
     () =>
       (["rear", "front"] as const).map((variant) => {
@@ -70,10 +90,10 @@ function usePlateTextures(registration: string, startAt: React.RefObject<number>
     Object.assign(s, { from: s.to, to: registration, started: null, done: false });
   }, [registration]);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const s = state.current;
     if (!s.font) return;
-    const now = clock.elapsedTime;
+    const now = time.current;
     const draw = (opts: { to: string; from?: string; progress?: number }) => {
       for (const p of [rear, front]) {
         drawPlate(p.ctx, { ...opts, variant: p.variant });
@@ -112,8 +132,10 @@ function blobShadowTexture() {
 function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scroll, lift = 0, zoom = 1 }: CarSceneProps) {
   const car = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
-  const brake = useRef<THREE.MeshStandardMaterial>(null);
-  const { camera, size, gl, clock } = useThree();
+  const brakeLights = useRef<BrakeLight[]>([]);
+  const braking = useRef(0);
+  const { camera, size, gl } = useThree();
+  const time = useRef(0);
   const t0 = useRef<number | null>(null);
   const plateAt = useRef(Infinity);
   const drag = useRef({ active: false, x: 0, offset: 0, velocity: 0 });
@@ -122,23 +144,26 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
   const paintMaterial = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: paint,
-        metalness: 0.65,
-        roughness: 0.32,
+        color: paint.color,
+        metalness: paint.metalness,
+        roughness: paint.roughness,
         clearcoat: 1,
-        clearcoatRoughness: 0.04,
-        envMapIntensity: 1.2,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.25,
       }),
     // Created once; later paint changes fade in useFrame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const targetPaint = useMemo(() => new THREE.Color(paint), [paint]);
+  const targetPaint = useMemo(() => new THREE.Color(paint.color), [paint.color]);
   const shadow = useMemo(() => blobShadowTexture(), []);
 
-  const { rear, front } = usePlateTextures(registration, plateAt);
-  const onWheel = useCallback((i: number, g: THREE.Group | null) => {
-    if (g) wheels.current[i] = g;
+  const { rear, front } = usePlateTextures(registration, plateAt, time);
+  const onWheels = useCallback((list: THREE.Group[]) => {
+    wheels.current = list;
+  }, []);
+  const onBrakeLights = useCallback((list: THREE.MeshStandardMaterial[]) => {
+    brakeLights.current = list.map((material) => ({ material, base: material.emissiveIntensity }));
   }, []);
   const skipIntro = reducedMotion;
 
@@ -180,7 +205,9 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
   }, [onReady]);
 
   useFrame((state, delta) => {
-    const now = clock.elapsedTime;
+    // Scene time. Long frames are clamped, so the first frame's shader compile can't skip the intro.
+    time.current += Math.min(delta, 1 / 30);
+    const now = time.current;
     if (t0.current === null) {
       t0.current = now;
       const start = skipIntro ? 0 : intro === "drive" ? PLATE_AT : PLATE_AT - SWING_START;
@@ -199,16 +226,15 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
     }
     const travelled = x - lastX.current;
     lastX.current = x;
-    wheels.current.forEach((w, i) => {
-      if (w) w.rotation.z += (i % 2 === 0 ? -1 : 1) * (travelled / WHEEL_R);
-    });
-    if (brake.current) {
-      const braking = intro === "drive" && t > DRIVE * 0.55 && t < DRIVE + 0.5 ? 1 : 0;
-      brake.current.emissiveIntensity = THREE.MathUtils.damp(brake.current.emissiveIntensity, braking ? 9 : 2.5, 8, delta);
-    }
+    rollWheels(wheels.current, travelled);
+
+    // Brake lights flare as the car pulls up.
+    const onBrakes = intro === "drive" && t > DRIVE * 0.55 && t < DRIVE + 0.5 ? 1 : 0;
+    braking.current = THREE.MathUtils.damp(braking.current, onBrakes, 8, delta);
+    glowBrakeLights(brakeLights.current, braking.current);
 
     // Paint changes fade rather than snap.
-    paintMaterial.color.lerp(targetPaint, 1 - Math.exp(-6 * delta));
+    fadePaint(paintMaterial, targetPaint, paint, 1 - Math.exp(-6 * delta));
 
     // Camera: low at the front while the car arrives, then a slow swing round to the plate.
     const s = easeInOut(clamp01((t - SWING_START) / SWING));
@@ -253,8 +279,15 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
 
   return (
     <>
-      <Car ref={car} paint={paintMaterial} rearPlate={rear} frontPlate={front} onWheel={onWheel} brakeRef={brake} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[5.4, 2.6, 1]} renderOrder={1}>
+      <ModelCar
+        ref={car}
+        paint={paintMaterial}
+        rearPlate={rear}
+        frontPlate={front}
+        onWheels={onWheels}
+        onBrakeLights={onBrakeLights}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} scale={[5.6, 2.7, 1]} renderOrder={1}>
         <planeGeometry />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={0.85} />
       </mesh>
@@ -332,7 +365,9 @@ export default function CarScene(props: CarSceneProps) {
           <ambientLight intensity={0.15} />
           <spotLight position={[0, 8, 0]} angle={0.5} penumbra={1} intensity={60} color="#ffffff" />
           <spotLight position={[-6, 3, 4]} angle={0.6} penumbra={1} intensity={30} color="#fff2d6" />
-          <Rig {...props} />
+          <Suspense fallback={null}>
+            <Rig {...props} />
+          </Suspense>
           <Floor reflective={!degraded} />
           <Studio />
           {!degraded && (
