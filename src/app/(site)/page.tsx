@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/button";
-import { HeroPlate } from "@/components/hero-plate";
+import { CarShowcase } from "@/components/car-showcase";
 import { PlateCard } from "@/components/plate-card";
-import { Reveal, Stagger, StaggerItem } from "@/components/reveal";
+import { Reveal, SplitReveal, Stagger, StaggerItem } from "@/components/reveal";
 import { SectionHeading } from "@/components/section-heading";
 import { SoldTicker } from "@/components/sold-ticker";
 import { FaqList } from "@/components/faq-list";
@@ -37,17 +37,24 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Hero */}
-      <section aria-labelledby="hero-title" className="relative overflow-hidden">
+      {/* Hero: a real-time 3D car wearing the plates, with the pitch laid over the top */}
+      <section aria-labelledby="hero-title" className="relative -mt-16 h-[100svh] min-h-[680px] max-h-[1080px] overflow-hidden">
+        <CarShowcase
+          variant="hero"
+          lift={0.2}
+          zoom={1.45}
+          registrations={featuredPlates.map((p) => p.registration)}
+          className="absolute inset-0"
+        />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] bg-[radial-gradient(50%_50%_at_50%_50%,rgb(253_208_0/0.10),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] bg-[radial-gradient(50%_50%_at_50%_50%,rgb(253_208_0/0.08),transparent_70%)]"
         />
-        <div className="container-page relative flex flex-col items-center pt-20 pb-24 text-center md:pt-28">
-          <Reveal>
+        <div className="container-page pointer-events-none relative flex flex-col items-center pt-28 text-center md:pt-36">
+          <Reveal className="pointer-events-auto">
             <Link
               href="/plate-request"
-              className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-[13px] text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+              className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-1 text-[13px] text-fg-muted backdrop-blur-md transition-colors hover:border-line-strong hover:text-fg"
             >
               <span className="hidden rounded-full bg-accent/15 px-1.5 py-px text-[11px] font-semibold text-accent sm:inline">
                 Plate request
@@ -58,27 +65,23 @@ export default async function HomePage() {
               </span>
             </Link>
           </Reveal>
-          <Reveal delay={0.05}>
-            <h1 id="hero-title" className="mt-6 max-w-3xl text-display text-gradient">
-              Private number plates, without the paperwork
-            </h1>
-          </Reveal>
-          <Reveal delay={0.1}>
+          <h1 id="hero-title" className="mt-6 max-w-3xl text-display">
+            <SplitReveal text="Private number plates," className="text-gradient" />{" "}
+            <SplitReveal text="without the paperwork" delay={0.18} className="text-gradient-accent" />
+          </h1>
+          <Reveal delay={0.35}>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-fg-muted md:text-lg">
               Hand-picked UK registrations at a fixed, final price. Buy online and we&apos;ll register it with
               the DVLA in your name.
             </p>
           </Reveal>
-          <Reveal delay={0.15} className="mt-8 flex flex-wrap justify-center gap-3">
+          <Reveal delay={0.45} className="pointer-events-auto mt-8 flex flex-wrap justify-center gap-3">
             <ButtonLink href="/plates" size="lg">
               Browse {forSale.length} plates
             </ButtonLink>
             <ButtonLink href="/plate-request" variant="secondary" size="lg">
               Request a plate
             </ButtonLink>
-          </Reveal>
-          <Reveal delay={0.25} y={24} className="mt-16 w-full max-w-2xl">
-            <HeroPlate registrations={featuredPlates.map((p) => p.registration)} />
           </Reveal>
         </div>
       </section>

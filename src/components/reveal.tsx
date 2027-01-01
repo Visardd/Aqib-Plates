@@ -48,3 +48,24 @@ export function StaggerItem(props: HTMLMotionProps<"div">) {
     />
   );
 }
+
+/** Words that rise out of a blur one after another. Every word is real text in the HTML. */
+export function SplitReveal({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
+  return (
+    <>
+      {text.split(" ").map((word, i, words) => (
+        <span key={i}>
+          <motion.span
+            className={`inline-block ${className ?? ""}`}
+            initial={{ opacity: 0, y: "0.35em", filter: "blur(10px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 0.8, ease, delay: delay + i * 0.06 }}
+          >
+            {word}
+          </motion.span>
+          {i < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </>
+  );
+}

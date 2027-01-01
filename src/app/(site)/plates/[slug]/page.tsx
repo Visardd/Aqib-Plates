@@ -7,6 +7,8 @@ import { BuyButton } from "@/components/buy-button";
 import { ShareButton } from "@/components/copy-button";
 import { JsonLd } from "@/components/json-ld";
 import { Plate } from "@/components/plate";
+import { CarShowcase } from "@/components/car-showcase";
+import { ViewTransition } from "react";
 import { PlateCard } from "@/components/plate-card";
 import { Reveal } from "@/components/reveal";
 import { getPlate, getPlates } from "@/lib/data";
@@ -80,7 +82,9 @@ export default async function PlatePage({ params }: PageProps<"/plates/[slug]">)
             className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(60%_60%_at_50%_30%,rgb(253_208_0/0.08),transparent_70%)]"
           />
           <Plate registration={plate.registration} variant="front" className="relative" />
-          <Plate registration={plate.registration} className="relative" />
+          <ViewTransition name={`plate-${plate.slug}`} share="morph" default="none">
+            <Plate registration={plate.registration} className="relative" />
+          </ViewTransition>
           <p className="relative text-center text-[13px] text-fg-subtle">
             Preview only. Physical plates must use DVLA-approved spacing.
           </p>
@@ -147,6 +151,24 @@ export default async function PlatePage({ params }: PageProps<"/plates/[slug]">)
             .
           </p>
         </Reveal>
+      </section>
+
+      <section aria-labelledby="on-car-title" className="container-page pb-16">
+        <div className="flex flex-col justify-between gap-2 md:flex-row md:items-end">
+          <div>
+            <p className="text-[13px] font-medium text-accent">See it on the road</p>
+            <h2 id="on-car-title" className="mt-2 text-xl font-medium tracking-tight">
+              {plate.registration} on a car, in 3D
+            </h2>
+          </div>
+          <p className="text-sm text-fg-muted">Drag to spin it round. Pick a paint colour to match yours.</p>
+        </div>
+        <CarShowcase
+          registrations={[plate.registration]}
+          intro="reveal"
+          interactive={false}
+          className="mt-6 h-[min(64vh,560px)] min-h-[380px] w-full"
+        />
       </section>
 
       {similar.length > 0 && (
