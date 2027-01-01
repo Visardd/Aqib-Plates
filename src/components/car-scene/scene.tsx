@@ -113,7 +113,7 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
   const car = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
   const brake = useRef<THREE.MeshStandardMaterial>(null);
-  const { camera, size, gl, clock, scene } = useThree();
+  const { camera, size, gl, clock } = useThree();
   const t0 = useRef<number | null>(null);
   const plateAt = useRef(Infinity);
   const drag = useRef({ active: false, x: 0, offset: 0, velocity: 0 });
@@ -179,7 +179,7 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
     onReady?.();
   }, [onReady]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const now = clock.elapsedTime;
     if (t0.current === null) {
       t0.current = now;
@@ -235,9 +235,10 @@ function Rig({ registration, paint, intro = "drive", reducedMotion, onReady, scr
     );
     camera.lookAt(TARGET);
     // Fog follows the camera distance, so a far-off camera on a phone still sees the car.
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = r * 1.15;
-      scene.fog.far = r * 2.1;
+    const fog = state.scene.fog;
+    if (fog instanceof THREE.Fog) {
+      fog.near = r * 1.15;
+      fog.far = r * 2.1;
     }
     // Shift the picture rather than the camera, so the low, dramatic angle survives.
     const shift = lift + (scroll?.current ?? 0) * 0.12;
