@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, MotionConfig, type HTMLMotionProps } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
@@ -50,18 +50,61 @@ export function StaggerItem(props: HTMLMotionProps<"div">) {
 }
 
 /** Words that rise out of a blur one after another. Every word is real text in the HTML. */
-export function SplitReveal({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
+export function SplitReveal({
+  text,
+  delay = 0,
+  className,
+  shimmer = false,
+}: {
+  text: string;
+  delay?: number;
+  className?: string;
+  /** A band of light that sweeps across the whole phrase on a loop. */
+  shimmer?: boolean;
+}) {
+  const words = text.split(" ");
+  const refs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  // Give every word the same gradient, positioned by where the word sits in the phrase, so
+  // the band of light travels across the words as if they were one piece of text.
+  useEffect(() => {
+    if (!shimmer) return;
+    const els = refs.current.filter((el): el is HTMLSpanElement => !!el);
+    if (!els.length) return;
+    const measure = () => {
+      const boxes = els.map((el) => el.getBoundingClientRect());
+      const left = Math.min(...boxes.map((b) => b.left));
+      const width = Math.max(...boxes.map((b) => b.right)) - left;
+      els.forEach((el, i) => {
+        el.style.setProperty("--shimmer-x", `${(boxes[i].left - left).toFixed(1)}px`);
+        el.style.setProperty("--shimmer-period", `${(width * 1.8).toFixed(1)}px`);
+      });
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    const ro = new ResizeObserver(measure);
+    if (els[0].parentElement?.parentElement?.parentElement) ro.observe(els[0].parentElement.parentElement.parentElement);
+    return () => ro.disconnect();
+  }, [shimmer]);
+
   return (
     <>
-      {text.split(" ").map((word, i, words) => (
+      {words.map((word, i) => (
         <span key={i}>
           <motion.span
-            className={`inline-block ${className ?? ""}`}
+            className="inline-block"
             initial={{ opacity: 0, y: "0.35em", filter: "blur(10px)" }}
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             transition={{ duration: 0.8, ease, delay: delay + i * 0.06 }}
           >
-            {word}
+            <span
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              className={shimmer ? `text-shimmer ${className ?? ""}` : className}
+            >
+              {word}
+            </span>
           </motion.span>
           {i < words.length - 1 ? " " : null}
         </span>

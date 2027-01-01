@@ -67,7 +67,7 @@ export default async function HomePage() {
           </Reveal>
           <h1 id="hero-title" className="mt-6 max-w-3xl text-display">
             <SplitReveal text="Private number plates," className="text-gradient" />{" "}
-            <SplitReveal text="without the paperwork" delay={0.18} className="text-gradient-accent" />
+            <SplitReveal text="without the paperwork" delay={0.18} shimmer />
           </h1>
           <Reveal delay={0.35}>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-fg-muted md:text-lg">
