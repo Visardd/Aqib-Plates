@@ -11,12 +11,13 @@ const CarScene = dynamic(() => import("./car-scene/scene"), { ssr: false });
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
+// M4 colours. Metallics get metal flake; Alpine White is a solid, glossy paint.
 const paints = [
-  { name: "Obsidian", value: "#121316" },
-  { name: "Graphite", value: "#4a4e55" },
-  { name: "Racing green", value: "#0f3b2a" },
-  { name: "Rosso", value: "#8e0c12" },
-  { name: "Arctic", value: "#d9dcdf" },
+  { name: "Sapphire Black", color: "#0d0e11", metalness: 0.6, roughness: 0.3 },
+  { name: "Austin Yellow", color: "#d29c10", metalness: 0.55, roughness: 0.3 },
+  { name: "Yas Marina Blue", color: "#2a7bc8", metalness: 0.55, roughness: 0.3 },
+  { name: "Mineral Grey", color: "#575c63", metalness: 0.65, roughness: 0.3 },
+  { name: "Alpine White", color: "#e6e6e3", metalness: 0.05, roughness: 0.2 },
 ];
 
 function webglAvailable() {
@@ -59,7 +60,7 @@ export function CarShowcase({
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
   const [custom, setCustom] = useState("");
-  const [paint, setPaint] = useState(paints[0].value);
+  const [paint, setPaint] = useState(paints[0]);
   const [hint, setHint] = useState(true);
   const scroll = useRef(0);
   const box = useRef<HTMLDivElement>(null);
@@ -231,18 +232,18 @@ export function CarShowcase({
           >
             {paints.map((p) => (
               <button
-                key={p.value}
+                key={p.name}
                 type="button"
                 role="radio"
-                aria-checked={paint === p.value}
+                aria-checked={paint.name === p.name}
                 aria-label={p.name}
                 title={p.name}
-                onClick={() => setPaint(p.value)}
+                onClick={() => setPaint(p)}
                 className={cn(
                   "size-6 rounded-full border border-white/20 transition-transform duration-200 ease-out hover:scale-110",
-                  paint === p.value && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
+                  paint.name === p.name && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
                 )}
-                style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, transparent 45%), ${p.value}` }}
+                style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, transparent 45%), ${p.color}` }}
               />
             ))}
           </div>
