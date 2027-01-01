@@ -23,6 +23,7 @@ export function SiteHeader() {
 
   return (
     <header
+      style={{ viewTransitionName: "site-header" }}
       className={cn(
         "sticky top-0 z-30 border-b backdrop-blur-xl transition-colors duration-200",
         scrolled ? "border-line bg-canvas/75" : "border-transparent bg-canvas/0",
